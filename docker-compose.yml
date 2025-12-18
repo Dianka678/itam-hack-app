@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: hackathon_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    # Убрал healthcheck для простоты
+
+  backend:
+    build: ./backend
+    command: >
+      sh -c "sleep 10 &&  python -c 'import time; time.sleep(5)' &&  uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    volumes:
+      - ./backend/app:/app/app
+    environment:
+      DATABASE_URL: postgresql://postgres:password@db:5432/hackathon_db
+      PYTHONPATH: /app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    # Убрал healthcheck
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    environment:
+      REACT_APP_API_URL: http://localhost:8000
+      CHOKIDAR_USEPOLLING: "true"
+      HOST: "0.0.0.0"
+    volumes:
+      - ./frontend/src:/app/src
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
